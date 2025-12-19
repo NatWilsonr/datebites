@@ -215,56 +215,107 @@ def fetch_page(url: str, timeout: int = 10) -> Optional[Tuple[str, int, str]]:
 
 def extract_promo_candidates(html: str, keywords: List[str]) -> List[Dict]:
     """
-    Extrae candidatos de promos desde HTML usando keywords.
-    MVP: busca títulos y snippets que contengan keywords.
+    Extrae múltiples candidatos de promos desde HTML.
+    Busca en estructuras comunes: cards, listas, artículos, etc.
     """
     candidates = []
+    seen_titles = set()  # Evitar duplicados
+    
     try:
         soup = BeautifulSoup(html, "html.parser")
         text_content = soup.get_text(separator=" ", strip=True)
         
-        # Buscar elementos que contengan keywords
-        for keyword in keywords:
-            keyword_lower = keyword.lower()
-            if keyword_lower in text_content.lower():
-                # Buscar contexto alrededor de la keyword
-                idx = text_content.lower().find(keyword_lower)
-                if idx >= 0:
-                    start = max(0, idx - 100)
-                    end = min(len(text_content), idx + 200)
-                    snippet = text_content[start:end].strip()
-                    
-                    # Intentar extraer título (primer h1-h6 o título de página)
-                    title = ""
-                    for tag in soup.find_all(["h1", "h2", "h3", "title"]):
-                        tag_text = tag.get_text(strip=True)
-                        if keyword_lower in tag_text.lower():
-                            title = tag_text[:200]
-                            break
-                    
-                    if not title:
-                        title = snippet[:100] if snippet else "Promoción encontrada"
-                    
-                    candidates.append({
-                        "title": title,
-                        "snippet": snippet,
-                        "keyword": keyword
-                    })
-                    break  # Solo una vez por keyword
+        # Estrategia 1: Buscar elementos estructurados (cards, items, etc.)
+        # Buscar divs/articles/sections que contengan keywords y tengan estructura de promo
+        promo_containers = soup.find_all(["div", "article", "section", "li"], 
+                                         class_=lambda x: x and any(
+                                             kw in x.lower() for kw in ["promo", "offer", "coupon", "deal", "card", "item"]
+                                         ))
         
-        # Si no hay candidatos, buscar en títulos y descripciones meta
+        for container in promo_containers:
+            container_text = container.get_text(separator=" ", strip=True).lower()
+            if any(kw.lower() in container_text for kw in keywords):
+                # Buscar título dentro del contenedor
+                title_elem = container.find(["h1", "h2", "h3", "h4", "h5", "h6", "strong", "b"])
+                title = title_elem.get_text(strip=True) if title_elem else ""
+                
+                if not title:
+                    # Intentar extraer del primer párrafo o texto destacado
+                    first_p = container.find("p")
+                    if first_p:
+                        title = first_p.get_text(strip=True)[:200]
+                
+                if not title:
+                    # Usar texto completo truncado
+                    title = container_text[:200]
+                
+                title_clean = title.strip()[:200]
+                if title_clean and title_clean not in seen_titles:
+                    seen_titles.add(title_clean)
+                    snippet = container.get_text(separator=" ", strip=True)[:500]
+                    candidates.append({
+                        "title": title_clean,
+                        "snippet": snippet,
+                        "keyword": "extracted"
+                    })
+        
+        # Estrategia 2: Buscar todos los headings que contengan keywords
+        if len(candidates) < 5:  # Si no encontramos suficientes, buscar más
+            for heading in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"]):
+                heading_text = heading.get_text(strip=True)
+                heading_lower = heading_text.lower()
+                
+                if any(kw.lower() in heading_lower for kw in keywords):
+                    if heading_text not in seen_titles:
+                        seen_titles.add(heading_text)
+                        # Buscar contexto alrededor del heading
+                        parent = heading.find_parent(["div", "article", "section", "li"])
+                        snippet = parent.get_text(separator=" ", strip=True)[:500] if parent else heading_text
+                        
+                        candidates.append({
+                            "title": heading_text[:200],
+                            "snippet": snippet,
+                            "keyword": "heading"
+                        })
+        
+        # Estrategia 3: Buscar listas (ul/ol) con items que contengan keywords
+        if len(candidates) < 10:
+            for list_elem in soup.find_all(["ul", "ol"]):
+                items = list_elem.find_all("li")
+                for item in items:
+                    item_text = item.get_text(strip=True)
+                    item_lower = item_text.lower()
+                    
+                    if any(kw.lower() in item_lower for kw in keywords):
+                        # Extraer título (primer línea o texto destacado)
+                        title_elem = item.find(["strong", "b", "span"])
+                        title = title_elem.get_text(strip=True) if title_elem else item_text.split("\n")[0][:200]
+                        
+                        if title not in seen_titles:
+                            seen_titles.add(title)
+                            candidates.append({
+                                "title": title[:200],
+                                "snippet": item_text[:500],
+                                "keyword": "list_item"
+                            })
+        
+        # Estrategia 4: Fallback - buscar en títulos y meta si no encontramos nada
         if not candidates:
             title_tag = soup.find("title")
             if title_tag:
                 title_text = title_tag.get_text(strip=True)
                 for keyword in keywords:
                     if keyword.lower() in title_text.lower():
+                        meta_desc = soup.find("meta", attrs={"name": "description"})
+                        snippet = meta_desc.get("content", "") if meta_desc else ""
                         candidates.append({
                             "title": title_text,
-                            "snippet": soup.find("meta", attrs={"name": "description"}) or "",
+                            "snippet": snippet,
                             "keyword": keyword
                         })
                         break
+        
+        print(f"  Extraídas {len(candidates)} promociones candidatas")
 
     except Exception as e:
         print(f"  Error extrayendo promos: {e}")
@@ -272,9 +323,67 @@ def extract_promo_candidates(html: str, keywords: List[str]) -> List[Dict]:
     return candidates
 
 
+# Denylist de patrones de URL que no debemos seguir
+DENYLIST_PATTERNS = [
+    "facturar", "historia", "franquicias", "contacto", "cart", "tiendas",
+    "login", "register", "signup", "signin", "account", "perfil",
+    "politica", "privacidad", "terminos", "legal", "aviso",
+    "nosotros", "about", "equipo", "carreras", "empleo",
+    "blog", "noticias", "prensa", "media",
+    "facebook", "twitter", "instagram", "youtube", "social",
+    ".pdf", ".jpg", ".png", ".gif", ".zip", ".exe",
+    "mailto:", "tel:", "javascript:", "#"
+]
+
+# Keywords que deben estar en URLs para seguir links
+LINK_KEYWORDS = [
+    "promo", "promociones", "oferta", "ofertas", "cupon", "cupones",
+    "descuento", "descuentos", "rewards", "beneficios", "beneficio",
+    "terms", "tyc", "terminos", "condiciones"
+]
+
+
+def normalize_url(url: str) -> str:
+    """Normaliza URL para evitar loops (ej. /es/es/es)."""
+    parsed = urlparse(url)
+    path = parsed.path
+    
+    # Remover segmentos duplicados consecutivos
+    parts = path.split("/")
+    normalized_parts = []
+    prev_part = None
+    for part in parts:
+        if part and part != prev_part:
+            normalized_parts.append(part)
+            prev_part = part
+    
+    normalized_path = "/" + "/".join(normalized_parts)
+    return urlunparse((parsed.scheme, parsed.netloc, normalized_path, parsed.params, "", ""))
+
+
+def should_follow_link(url: str) -> bool:
+    """Determina si debemos seguir un link basado en denylist y keywords."""
+    url_lower = url.lower()
+    
+    # Verificar denylist
+    for pattern in DENYLIST_PATTERNS:
+        if pattern in url_lower:
+            return False
+    
+    # Verificar que tenga al menos una keyword
+    has_keyword = any(kw in url_lower for kw in LINK_KEYWORDS)
+    
+    return has_keyword
+
+
 def extract_links(html: str, current_url: str, allowed_domains: Set[str]) -> List[str]:
-    """Extrae links <a href> que pertenezcan a dominios permitidos."""
+    """
+    Extrae links <a href> que pertenezcan a dominios permitidos.
+    Aplica normalización y filtrado con denylist/keywords.
+    """
     links = []
+    seen_urls = set()
+    
     try:
         soup = BeautifulSoup(html, "html.parser")
         current_domain = get_domain(current_url)
@@ -292,18 +401,30 @@ def extract_links(html: str, current_url: str, allowed_domains: Set[str]) -> Lis
             if parsed.scheme not in ["http", "https"]:
                 continue
             
-            # Remover fragmentos y queries para normalizar
+            # Normalizar URL
+            normalized_url = normalize_url(absolute_url)
+            
+            # Remover fragmentos y queries para normalizar más
             clean_url = urlunparse((parsed.scheme, parsed.netloc, parsed.path, "", "", ""))
             domain = get_domain(clean_url)
             
             # Verificar si el dominio está permitido
-            if domain in allowed_domains:
+            if domain not in allowed_domains:
+                continue
+            
+            # Verificar si debemos seguir este link
+            if not should_follow_link(clean_url):
+                continue
+            
+            # Evitar duplicados
+            if clean_url not in seen_urls:
+                seen_urls.add(clean_url)
                 links.append(clean_url)
 
     except Exception as e:
         print(f"  Error extrayendo links: {e}")
 
-    return list(set(links))  # Remover duplicados
+    return links
 
 
 def infer_promo_fields(candidate: Dict, registry: Dict[str, Dict], domain: str, source_url: str) -> Optional[Dict]:
@@ -321,20 +442,20 @@ def infer_promo_fields(candidate: Dict, registry: Dict[str, Dict], domain: str, 
     if not title:
         return None
     
-    # Construir fila con las 16 columnas
+    # Construir fila con las 16 columnas exactas
     promo = {
         "brand_name": source_info["brand_name"],
         "category": source_info["category"],
-        "promo_title": title,
-        "promo_description": candidate.get("snippet", "")[:500].strip(),  # Limitar longitud
+        "promo_title": title[:500],  # Limitar longitud
+        "promo_description": candidate.get("snippet", "")[:1000].strip(),  # Limitar longitud
         "promo_type": "",  # Se puede inferir después desde keywords
         "days_applicable": "",
         "time_window": "",
-        "locations": "CDMX",  # Default
+        "locations": "CDMX",  # Default siempre
         "channel": source_info["channel"],
         "conditions": "",
-        "start_date": "",
-        "end_date": "",
+        "start_date": "",  # Vacío por defecto, se puede inferir después
+        "end_date": "",  # Vacío por defecto
         "price_or_discount": "",
         "source_name": source_info["source_name"],
         "source_url": source_url,
@@ -481,12 +602,17 @@ def write_master_csv_atomic(csv_path: str, master: Dict[str, Dict], columns: Lis
     temp_fd, temp_path = tempfile.mkstemp(suffix=".csv", dir=os.path.dirname(csv_path) or ".")
     try:
         with os.fdopen(temp_fd, "w", encoding="utf-8", newline="") as f:
-            # Usar csv.DictWriter con las columnas exactas en orden
-            writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction='ignore')
+            # Usar csv.DictWriter con quoting para manejar comas correctamente
+            writer = csv.DictWriter(
+                f, 
+                fieldnames=CSV_COLUMNS, 
+                extrasaction='ignore',
+                quoting=csv.QUOTE_MINIMAL  # Quote solo cuando sea necesario (comas, newlines, etc.)
+            )
             writer.writeheader()
             for row in rows:
                 # Asegurar que solo escribimos las columnas esperadas
-                clean_row = {col: row.get(col, "") for col in CSV_COLUMNS}
+                clean_row = {col: (row.get(col, "") or "") for col in CSV_COLUMNS}
                 writer.writerow(clean_row)
         
         # Renombrar atómicamente
@@ -571,11 +697,15 @@ def main():
     urls_to_process = list(seed_urls)
     processed_urls = set()
     domain_page_count = {}
+    max_total_pages = max_pages_per_domain * len(allowed_domains) * 2  # Aumentar límite para obtener más promos
     
     print(f"\nProcesando {len(urls_to_process)} URLs semilla...")
+    print(f"Límite máximo de páginas: {max_total_pages}")
     
     # Procesar URLs
-    while urls_to_process and len(processed_urls) < max_pages_per_domain * len(allowed_domains):
+    iteration = 0
+    while urls_to_process and len(processed_urls) < max_total_pages:
+        iteration += 1
         url = urls_to_process.pop(0)
         if url in processed_urls:
             continue
@@ -612,11 +742,16 @@ def main():
         # Agregar nuevos links a la cola (si pertenecen a dominios registrados)
         for link in new_links:
             link_domain = get_domain(link)
-            if link_domain in registry and link not in processed_urls:
+            if link_domain in registry and link not in processed_urls and len(processed_urls) < max_total_pages:
                 urls_to_process.append(link)
                 stats["new_links"] += 1
         
-        print(f"  Promos encontradas: {len(promos)}, Links nuevos: {len(new_links)}")
+        print(f"  [{iteration}] Promos encontradas: {len(promos)}, Links nuevos: {len(new_links)}, Total promos: {len(master)}")
+        
+        # Si ya tenemos suficientes promos, podemos parar antes
+        if len(master) >= 320:
+            print(f"  ✓ Objetivo alcanzado: {len(master)} promociones (>= 320)")
+            break
     
     # Escribir CSV maestro
     print("\nEscribiendo CSV maestro...")

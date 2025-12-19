@@ -45,6 +45,13 @@ if [ -z "$COUNT" ] || [ "$COUNT" = "0" ]; then
 fi
 print_success "Total de promociones: $COUNT"
 
+# Validar que hay >= 300 promociones
+if [ "$COUNT" -lt 300 ]; then
+    print_error "Solo hay $COUNT promociones (necesita >= 300). Ejecuta el collector para obtener más."
+    exit 1
+fi
+print_success "✓ Tiene >= 300 promociones ($COUNT)"
+
 # Validar que hay al menos 1 promo por categoría existente en el CSV
 print_step "2. Validando que hay promos por categoría..."
 CATEGORIES=$(docker compose exec -T db psql -U postgres -d datebites -t -c "SELECT DISTINCT category FROM promotions;" | tr -d ' ' | grep -v '^$')
