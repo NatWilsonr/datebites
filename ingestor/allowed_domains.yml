@@ -1,0 +1,23 @@
+# Lista blanca de dominios oficiales permitidos para scraping
+# El collector solo puede seguir links si el dominio está aquí
+domains:
+  - timhortonsmx.com
+  - nutrisa.com
+  - carlsjr.com.mx
+  - cinepolis.com
+  - burgerking.com.mx
+  - kfc.com.mx
+  - dominos.com.mx
+  - soporte.dominos.com.mx
+  - subway.com
+  - pizzahut.com.mx
+  - rewards.starbucks.mx
+  - gruponutrisa.mx
+  - facebook.com
+  - mastercard.com.mx
+  - visa.com.mx
+  - rappicard.mx
+  - samsbenefits.com
+  - fiftyfiftycard.mx
+  - cinemex.com
+

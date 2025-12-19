@@ -1,0 +1,117 @@
+# Reglas por dominio para inferir marca/categoría/canal cuando se descubren links
+# Si un dominio está aquí, el collector puede intentar scrapear y generar promos
+sources:
+  - domain: "carlsjr.com.mx"
+    brand_name: "Carl's Jr."
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Carl's Jr México"
+
+  - domain: "nutrisa.com"
+    brand_name: "Nutrisa"
+    category: "helados"
+    channel: "website"
+    source_name: "Nutrisa"
+
+  - domain: "gruponutrisa.mx"
+    brand_name: "Grupo Nutrisa"
+    category: "helados"
+    channel: "website"
+    source_name: "Grupo Nutrisa"
+
+  - domain: "timhortonsmx.com"
+    brand_name: "Tim Hortons"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Tim Hortons México"
+
+  - domain: "burgerking.com.mx"
+    brand_name: "Burger King"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Burger King México"
+
+  - domain: "pide.burgerking.com.mx"
+    brand_name: "Burger King"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Burger King México"
+
+  - domain: "kfc.com.mx"
+    brand_name: "KFC"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "KFC México"
+
+  - domain: "dominos.com.mx"
+    brand_name: "Domino's Pizza"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Domino's Pizza México"
+
+  - domain: "soporte.dominos.com.mx"
+    brand_name: "Domino's Pizza"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Domino's Pizza México"
+
+  - domain: "subway.com"
+    brand_name: "Subway"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Subway México"
+
+  - domain: "pizzahut.com.mx"
+    brand_name: "Pizza Hut"
+    category: "restaurantes"
+    channel: "website"
+    source_name: "Pizza Hut México"
+
+  - domain: "rewards.starbucks.mx"
+    brand_name: "Starbucks"
+    category: "cafeterías"
+    channel: "website"
+    source_name: "Starbucks Rewards México"
+
+  - domain: "cinepolis.com"
+    brand_name: "Cinépolis"
+    category: "cine"
+    channel: "website"
+    source_name: "Cinépolis"
+
+  - domain: "cinemex.com"
+    brand_name: "Cinemex"
+    category: "cine"
+    channel: "website"
+    source_name: "Cinemex"
+
+  - domain: "mastercard.com.mx"
+    brand_name: "Mastercard"
+    category: "cine"
+    channel: "partner"
+    source_name: "Mastercard México"
+
+  - domain: "visa.com.mx"
+    brand_name: "Visa"
+    category: "cine"
+    channel: "partner"
+    source_name: "Visa México"
+
+  - domain: "rappicard.mx"
+    brand_name: "RappiCard"
+    category: "cine"
+    channel: "partner"
+    source_name: "RappiCard"
+
+  - domain: "samsbenefits.com"
+    brand_name: "Sam's Benefits"
+    category: "helados"
+    channel: "partner"
+    source_name: "Sam's Benefits"
+
+  - domain: "fiftyfiftycard.mx"
+    brand_name: "FiftyFifty Card"
+    category: "restaurantes"
+    channel: "app"
+    source_name: "FiftyFifty Card"
+
