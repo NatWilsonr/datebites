@@ -44,9 +44,6 @@ function App() {
     brand_name: '',
     promo_type: '',
     day: '',
-    time_from: '',
-    time_to: '',
-    q: '',
   })
 
   const [promotions, setPromotions] = useState([])
@@ -153,9 +150,7 @@ function App() {
       if (f.brand_name && f.brand_name !== 'Todas') params.append('brand_name', f.brand_name)
       if (f.promo_type) params.append('promo_type', f.promo_type)
       if (f.day && f.day !== 'Todos') params.append('day', f.day)
-      if (f.time_from) params.append('time_from', f.time_from)
-      if (f.time_to) params.append('time_to', f.time_to)
-      if (f.q && f.q.trim() !== '') params.append('q', f.q.trim())
+
 
       params.append('limit', '50')
 
@@ -195,9 +190,6 @@ function App() {
       brand_name: '',
       promo_type: '',
       day: '',
-      time_from: '',
-      time_to: '',
-      q: '',
     }
     setFilters(emptyFilters)
     setShowConditions({})
@@ -211,7 +203,7 @@ function App() {
   const datePresets = {
     Casual: { category: 'restaurantes', promo_type: 'combo|2x1' },
     Cine: { category: 'cine', promo_type: '2x1' },
-    Cena: { category: 'restaurantes', time_from: '18:00', time_to: '22:00' },
+    Cena: { category: 'restaurantes' },
     'Low budget': { promo_type: 'descuento|2x1', category: 'restaurantes' },
   }
 
@@ -251,31 +243,6 @@ function App() {
             <div className="location-display">CDMX</div>
           </section>
 
-          <section className="filter-section">
-            <h3>Horario</h3>
-            <div className="time-inputs">
-              <div>
-                <label>Desde</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="HH:MM (ej. 18:00)"
-                  value={filters.time_from}
-                  onChange={(e) => setFilters((prev) => ({ ...prev, time_from: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label>Hasta</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="HH:MM (ej. 21:00)"
-                  value={filters.time_to}
-                  onChange={(e) => setFilters((prev) => ({ ...prev, time_to: e.target.value }))}
-                />
-              </div>
-            </div>
-          </section>
 
           <section className="filter-section">
             <div className="tabs">
@@ -378,15 +345,6 @@ function App() {
                   </div>
                 </div>
 
-                <div className="filter-group">
-                  <label>Buscar</label>
-                  <input
-                    type="text"
-                    placeholder="Buscar promociones..."
-                    value={filters.q}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value }))}
-                  />
-                </div>
               </div>
             )}
 
@@ -434,7 +392,7 @@ function App() {
             <>
               <div className="results-header">
                 <h2>
-                  Mostrando {promotions.length} de {total || promotions.length} promociones
+                  Mostrando {promotions.length} promociones
                 </h2>
               </div>
 

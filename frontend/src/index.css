@@ -1,19 +1,25 @@
-/* Base + variables (pro look) */
 :root {
-  --bg: #f6f7fb;
-  --panel: #ffffff;
-  --text: #111827;
-  --muted: #6b7280;
-  --border: rgba(17, 24, 39, 0.12);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 28px rgba(0, 0, 0, 0.06);
-  --radius: 16px;
-  --radius-sm: 12px;
-  --focus: 0 0 0 3px rgba(59, 130, 246, 0.35);
+  --bg1: #f7f7ff;
+  --bg2: #eef7ff;
+  --panel: rgba(255, 255, 255, 0.78);
+  --panelSolid: #ffffff;
+  --text: #101828;
+  --muted: #667085;
+  --border: rgba(16, 24, 40, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 18px 50px rgba(16, 24, 40, 0.10);
+  --radius: 18px;
+  --radius-sm: 14px;
+  --focus: 0 0 0 3px rgba(99, 102, 241, 0.28);
 
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu,
-    Cantarell, "Noto Sans", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+  --brand: #6366f1;
+  /* indigo */
+  --brand2: #22c55e;
+  /* green accent */
+  --pink: #fb7185;
+  --amber: #f59e0b;
+
+  font-family: ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
   line-height: 1.5;
-  font-weight: 400;
   color-scheme: light;
 }
 
@@ -24,11 +30,13 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg);
   color: var(--text);
+  background:
+    radial-gradient(1200px 500px at 20% 0%, rgba(99, 102, 241, 0.14), transparent 60%),
+    radial-gradient(900px 500px at 80% 10%, rgba(34, 197, 94, 0.12), transparent 55%),
+    linear-gradient(180deg, var(--bg2), var(--bg1));
 }
 
 #root {
-  width: 100%;
   min-height: 100vh;
 }
