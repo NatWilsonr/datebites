@@ -61,8 +61,9 @@ function App() {
   })
 
   const [showConditions, setShowConditions] = useState({})
+  const [selectedPreset, setSelectedPreset] = useState(null)
 
-  // Helpers para cards (para “limpiar” datos tipo @handle)
+  // Helpers para cards (para "limpiar" datos tipo @handle)
   const clean = (v) => (v ?? '').toString().trim()
   const isHandle = (s) => s.startsWith('@') && s.length > 1
   const pretty = (s) => clean(s).replaceAll('|', ' · ')
@@ -193,6 +194,7 @@ function App() {
     }
     setFilters(emptyFilters)
     setShowConditions({})
+    setSelectedPreset(null)
     setError(null)
     setPromotions([])
     setTotal(0)
@@ -210,6 +212,7 @@ function App() {
   const handlePreset = (presetName) => {
     const preset = datePresets[presetName]
     setFilters((prev) => ({ ...prev, ...preset }))
+    setSelectedPreset(presetName)
   }
 
   const toggleConditions = (id) => {
@@ -356,7 +359,7 @@ function App() {
                     {Object.keys(datePresets).map((preset) => (
                       <button
                         key={preset}
-                        className="chip preset"
+                        className={`chip preset ${selectedPreset === preset ? 'active' : ''}`}
                         onClick={() => handlePreset(preset)}
                       >
                         {preset}
@@ -454,7 +457,7 @@ function App() {
                             Fuente: {promo.source_domain || promo.source_name || '—'}
                           </span>
                           {promo.last_verified_date && (
-                            <span className="meta-item">Verificado: {promo.last_verified_date}</span>
+                            <div className="verified">Verificado: {promo.last_verified_date}</div>
                           )}
                         </div>
 
