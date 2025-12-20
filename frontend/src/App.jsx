@@ -1,7 +1,40 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 
 const API_URL = import.meta.env.VITE_API_URL || '/api'
+
+// Limpieza rápida para que la demo no se llene de basura (handles/terminos/spam)
+function sanitizeItems(items) {
+  const cleaned = (items || []).filter((p) => {
+    const title = (p?.promo_title || '').trim()
+    const desc = (p?.promo_description || '').trim()
+    const url = (p?.source_url || '').toLowerCase()
+    const promoType = (p?.promo_type || '').trim()
+    const price = (p?.price_or_discount || '').trim()
+    const time = (p?.time_window || '').trim()
+
+    // 1) Quitar cards tipo "@handle" sin info real
+    if (title.startsWith('@') && (desc === '' || desc === title)) return false
+
+    // 2) Quitar “términos y condiciones” que no traen tipo/price/horario
+    if (url.includes('terminos') && !promoType && !price && !time) return false
+
+    return true
+  })
+
+  // 3) Evitar 30 tarjetas iguales del mismo brand (cap por marca)
+  const cap = 8
+  const count = new Map()
+  const out = []
+  for (const p of cleaned) {
+    const k = p.brand_name || p.source_name || p.source_domain || 'Otra'
+    const n = count.get(k) || 0
+    if (n >= cap) continue
+    count.set(k, n + 1)
+    out.push(p)
+  }
+  return out
+}
 
 function App() {
   const [activeTab, setActiveTab] = useState('promos')
@@ -13,155 +46,24 @@ function App() {
     day: '',
     time_from: '',
     time_to: '',
-    q: ''
+    q: '',
   })
+
   const [promotions, setPromotions] = useState([])
+  const [total, setTotal] = useState(0)
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+
   const [meta, setMeta] = useState({
     categories: [],
     channels: [],
     promo_types: [],
     brands: [],
-    days: []
+    days: [],
   })
+
   const [showConditions, setShowConditions] = useState({})
-  const [total, setTotal] = useState(0)
-
-  // Cargar metadatos al inicio
-  useEffect(() => {
-    fetch(`${API_URL}/promotions/filters`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json()
-      })
-      .then((data) => setMeta(data))
-      .catch((err) => {
-        console.error('Error cargando meta:', err)
-        setError(`Error cargando filtros: ${err.message}`)
-      })
-  }, [])
-
-  // Cargar promociones automáticamente al inicio
-  useEffect(() => {
-    const loadInitial = async () => {
-      setLoading(true)
-      setError(null)
-      try {
-        const response = await fetch(`${API_URL}/promotions?limit=50`)
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`)
-        }
-        const data = await response.json()
-        const items = data.items || data.promotions || []
-        setPromotions(items)
-
-        const t = Number(data.total)
-        setTotal(Number.isFinite(t) ? t : items.length)
-
-        if (items.length === 0) {
-          setError('No se encontraron promociones. Intenta aplicar filtros diferentes.')
-        }
-      } catch (error) {
-        console.error('Error cargando promociones iniciales:', error)
-        setError(`Error cargando promociones: ${error.message}`)
-        setPromotions([])
-      } finally {
-        setLoading(false)
-      }
-    }
-    loadInitial()
-  }, [])
-
-  // Aplicar filtros (acepta override para evitar el bug del reset)
-  const handleApply = async (overrideFilters) => {
-    const f = overrideFilters ?? filters
-
-    setLoading(true)
-    setError(null)
-    try {
-      const params = new URLSearchParams()
-
-      if (f.category && f.category !== 'Todas') params.append('category', f.category)
-      if (f.channel && f.channel !== 'Todos') params.append('channel', f.channel)
-      if (f.brand_name && f.brand_name !== 'Todas') params.append('brand_name', f.brand_name)
-      if (f.promo_type) params.append('promo_type', f.promo_type)
-      if (f.day && f.day !== 'Todos') params.append('day', f.day)
-      if (f.time_from) params.append('time_from', f.time_from)
-      if (f.time_to) params.append('time_to', f.time_to)
-      if (f.q && f.q.trim() !== '') params.append('q', f.q.trim())
-
-      params.append('limit', '50')
-
-      const response = await fetch(`${API_URL}/promotions?${params}`)
-      if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`HTTP ${response.status}: ${errorText}`)
-      }
-
-      const data = await response.json()
-      const items = data.items || data.promotions || []
-      setPromotions(items)
-
-      const t = Number(data.total)
-      setTotal(Number.isFinite(t) ? t : items.length)
-
-      if (items.length === 0) {
-        setError('No se encontraron promociones con estos filtros. Intenta con otros criterios.')
-      }
-    } catch (error) {
-      console.error('Error cargando promociones:', error)
-      setError(`Error: ${error.message}`)
-      setPromotions([])
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Reiniciar filtros (sin race condition)
-  const handleReset = () => {
-    const emptyFilters = {
-      category: '',
-      channel: '',
-      brand_name: '',
-      promo_type: '',
-      day: '',
-      time_from: '',
-      time_to: '',
-      q: ''
-    }
-
-    setFilters(emptyFilters)
-    setError(null)
-    setPromotions([])
-    setShowConditions({})
-    handleApply(emptyFilters)
-  }
-
-  // Presets para Dates
-  const datePresets = {
-    Casual: { category: 'restaurantes', promo_type: 'combo|2x1' },
-    Cine: { category: 'cine', promo_type: '2x1' },
-    Cena: { category: 'restaurantes', time_from: '18:00', time_to: '22:00' },
-    'Low budget': { promo_type: 'descuento|2x1', category: 'restaurantes' }
-  }
-
-  const handlePreset = (presetName) => {
-    const preset = datePresets[presetName]
-    setFilters((prev) => ({ ...prev, ...preset }))
-  }
-
-  const toggleConditions = (id) => {
-    setShowConditions((prev) => ({ ...prev, [id]: !prev[id] }))
-  }
-
-  const promoTypeChips =
-    meta.promo_types && meta.promo_types.length > 0
-      ? meta.promo_types
-      : ['2x1', 'cupón', 'combo', 'descuento', 'app-only', 'bundle', 'loyalty']
-
-  const fallbackDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
-  const days = meta?.days?.length ? meta.days : fallbackDays
 
   // Helpers para cards (para “limpiar” datos tipo @handle)
   const clean = (v) => (v ?? '').toString().trim()
@@ -189,44 +91,149 @@ function App() {
   const getBadges = (p) =>
     [p.category, p.promo_type, p.locations, p.channel].map(pretty).filter(Boolean).slice(0, 4)
 
+  // Meta/filtros
+  useEffect(() => {
+    fetch(`${API_URL}/promotions/filters`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json()
+      })
+      .then((data) => setMeta(data))
+      .catch((err) => {
+        console.error('Error cargando meta:', err)
+        setError(`Error cargando filtros: ${err.message}`)
+      })
+  }, [])
 
-  const sanitizeItems = (items) => {
-    const cleaned = items.filter((p) => {
-      const title = (p.promo_title || '').trim()
-      const desc = (p.promo_description || '').trim()
-      const url = (p.source_url || '').toLowerCase()
-      const promoType = (p.promo_type || '').trim()
-      const price = (p.price_or_discount || '').trim()
-      const time = (p.time_window || '').trim()
+  // Cargar promos al inicio
+  useEffect(() => {
+    const loadInitial = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const response = await fetch(`${API_URL}/promotions?limit=50`)
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`)
 
-      // 1) Quitar cards tipo "@handle" sin info real
-      if (title.startsWith('@') && (desc === '' || desc === title)) return false
+        const data = await response.json()
+        const items = data.items || data.promotions || []
+        const cleaned = sanitizeItems(items)
 
-      // 2) Quitar “términos y condiciones” que no traen tipo/price/horario
-      if (url.includes('terminos') && !promoType && !price && !time) return false
+        setPromotions(cleaned)
 
-      return true
-    })
+        const t = Number(data.total)
+        setTotal(Number.isFinite(t) ? t : cleaned.length)
 
-    // 3) Evitar 30 tarjetas iguales del mismo brand (cap por marca)
-    const cap = 8
-    const count = new Map()
-    const out = []
-    for (const p of cleaned) {
-      const k = p.brand_name || p.source_name || p.source_domain || 'Otra'
-      const n = count.get(k) || 0
-      if (n >= cap) continue
-      count.set(k, n + 1)
-      out.push(p)
+        if (cleaned.length === 0) {
+          setError('No se encontraron promociones. Intenta aplicar filtros diferentes.')
+        }
+      } catch (err) {
+        console.error('Error cargando promociones iniciales:', err)
+        setError(`Error cargando promociones: ${err.message}`)
+        setPromotions([])
+        setTotal(0)
+      } finally {
+        setLoading(false)
+      }
     }
-    return out
+
+    loadInitial()
+  }, [])
+
+  // Aplicar filtros (acepta override para reset sin bug)
+  const handleApply = async (overrideFilters) => {
+    const f = overrideFilters ?? filters
+
+    setLoading(true)
+    setError(null)
+    try {
+      const params = new URLSearchParams()
+
+      if (f.category && f.category !== 'Todas') params.append('category', f.category)
+      if (f.channel && f.channel !== 'Todos') params.append('channel', f.channel)
+      if (f.brand_name && f.brand_name !== 'Todas') params.append('brand_name', f.brand_name)
+      if (f.promo_type) params.append('promo_type', f.promo_type)
+      if (f.day && f.day !== 'Todos') params.append('day', f.day)
+      if (f.time_from) params.append('time_from', f.time_from)
+      if (f.time_to) params.append('time_to', f.time_to)
+      if (f.q && f.q.trim() !== '') params.append('q', f.q.trim())
+
+      params.append('limit', '50')
+
+      const response = await fetch(`${API_URL}/promotions?${params}`)
+      if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(`HTTP ${response.status}: ${errorText}`)
+      }
+
+      const data = await response.json()
+      const items = data.items || data.promotions || []
+      const cleaned = sanitizeItems(items)
+
+      setPromotions(cleaned)
+
+      const t = Number(data.total)
+      setTotal(Number.isFinite(t) ? t : cleaned.length)
+
+      if (cleaned.length === 0) {
+        setError('No se encontraron promociones con estos filtros. Intenta con otros criterios.')
+      }
+    } catch (err) {
+      console.error('Error cargando promociones:', err)
+      setError(`Error: ${err.message}`)
+      setPromotions([])
+      setTotal(0)
+    } finally {
+      setLoading(false)
+    }
   }
 
+  // Reset sin race condition
+  const handleReset = () => {
+    const emptyFilters = {
+      category: '',
+      channel: '',
+      brand_name: '',
+      promo_type: '',
+      day: '',
+      time_from: '',
+      time_to: '',
+      q: '',
+    }
+    setFilters(emptyFilters)
+    setShowConditions({})
+    setError(null)
+    setPromotions([])
+    setTotal(0)
+    handleApply(emptyFilters)
+  }
 
+  // Presets para Dates
+  const datePresets = {
+    Casual: { category: 'restaurantes', promo_type: 'combo|2x1' },
+    Cine: { category: 'cine', promo_type: '2x1' },
+    Cena: { category: 'restaurantes', time_from: '18:00', time_to: '22:00' },
+    'Low budget': { promo_type: 'descuento|2x1', category: 'restaurantes' },
+  }
+
+  const handlePreset = (presetName) => {
+    const preset = datePresets[presetName]
+    setFilters((prev) => ({ ...prev, ...preset }))
+  }
+
+  const toggleConditions = (id) => {
+    setShowConditions((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  const promoTypeChips =
+    meta.promo_types && meta.promo_types.length > 0
+      ? meta.promo_types
+      : ['2x1', 'cupón', 'combo', 'descuento', 'app-only', 'bundle', 'loyalty']
+
+  const fallbackDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+  const days = meta?.days?.length ? meta.days : fallbackDays
 
   return (
     <div className="app">
-      {/* Header fijo */}
       <header className="header">
         <button className="btn-header" onClick={handleReset}>
           Reiniciar
@@ -238,22 +245,21 @@ function App() {
       </header>
 
       <div className="container">
-        {/* Panel de filtros */}
         <aside className="filters-panel">
-          {/* Ubicación */}
           <section className="filter-section">
             <h3>Ubicación</h3>
             <div className="location-display">CDMX</div>
           </section>
 
-          {/* Horario */}
           <section className="filter-section">
             <h3>Horario</h3>
             <div className="time-inputs">
               <div>
                 <label>Desde</label>
                 <input
-                  type="time"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="HH:MM (ej. 18:00)"
                   value={filters.time_from}
                   onChange={(e) => setFilters((prev) => ({ ...prev, time_from: e.target.value }))}
                 />
@@ -261,7 +267,9 @@ function App() {
               <div>
                 <label>Hasta</label>
                 <input
-                  type="time"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="HH:MM (ej. 21:00)"
                   value={filters.time_to}
                   onChange={(e) => setFilters((prev) => ({ ...prev, time_to: e.target.value }))}
                 />
@@ -269,7 +277,6 @@ function App() {
             </div>
           </section>
 
-          {/* Tabs */}
           <section className="filter-section">
             <div className="tabs">
               <button
@@ -286,10 +293,8 @@ function App() {
               </button>
             </div>
 
-            {/* Contenido de tabs */}
             {activeTab === 'promos' && (
               <div className="tab-content">
-                {/* Categoría */}
                 <div className="filter-group">
                   <label>Categoría</label>
                   <select
@@ -305,7 +310,6 @@ function App() {
                   </select>
                 </div>
 
-                {/* Canal */}
                 <div className="filter-group">
                   <label>Canal</label>
                   <select
@@ -321,7 +325,6 @@ function App() {
                   </select>
                 </div>
 
-                {/* Marca */}
                 <div className="filter-group">
                   <label>Marca</label>
                   <select
@@ -339,7 +342,6 @@ function App() {
                   </select>
                 </div>
 
-                {/* Día */}
                 <div className="filter-group">
                   <label>Día</label>
                   <select
@@ -355,7 +357,6 @@ function App() {
                   </select>
                 </div>
 
-                {/* Servicios (chips) */}
                 <div className="filter-group">
                   <label>Servicios</label>
                   <div className="chips">
@@ -377,7 +378,6 @@ function App() {
                   </div>
                 </div>
 
-                {/* Búsqueda */}
                 <div className="filter-group">
                   <label>Buscar</label>
                   <input
@@ -410,13 +410,11 @@ function App() {
             )}
           </section>
 
-          {/* Botón aplicar en mobile */}
           <button className="btn-apply-mobile" onClick={() => handleApply()}>
             Aplicar filtros
           </button>
         </aside>
 
-        {/* Resultados */}
         <main className="results">
           {loading && <div className="loading">Cargando...</div>}
 
