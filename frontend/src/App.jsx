@@ -233,7 +233,7 @@ function App() {
         <button className="btn-header" onClick={handleReset}>
           Reiniciar
         </button>
-        <h1 className="title">Promos & Dates</h1>
+        <h1 className="title">💗 DateBites — Promos & Dates</h1>
         <button className="btn-header btn-primary" onClick={() => handleApply()}>
           Aplicar
         </button>
